@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Abiogenesis Theories Mindmap</title>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <style>
+        :root {
+            --bg: #0a0a0f;
+            --bg-secondary: #12121a;
+            --text: #e0e0e0;
+            --text-muted: #888;
+            --accent: #00d4aa;
+            --accent-secondary: #00a388;
+            --border: #2a2a3a;
+            --node-genetic: #ff6b6b;
+            --node-metabolism: #ffa502;
+            --node-compartment: #7bed9f;
+            --node-hybrid: #70a1ff;
+            --node-extraterrestrial: #a55eea;
+            --node-environment: #ff4757;
+            --node-alternative: #2ed573;
+            --node-specialized: #1e90ff;
+            --node-recent: #ff6b81;
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        
+        .header {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 100;
+            background: linear-gradient(180deg, var(--bg) 0%, transparent 100%);
+            padding: 20px 40px 40px;
+        }
+        
+        .header h1 {
+            font-size: 1.8rem;
+            font-weight: 600;
+            background: linear-gradient(135deg, var(--accent), var(--accent-secondary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        .header p {
+            color: var(--text-muted);
+            margin-top: 5px;
+            font-size: 0.9rem;
+        }
+        
+        .controls {
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            z-index: 100;
+            display: flex;
+            gap: 10px;
+        }
+        
+        .controls button {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            color: var(--text);
+            padding: 10px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: all 0.2s;
+        }
+        
+        .controls button:hover {
+            background: var(--accent);
+            color: var(--bg);
+            border-color: var(--accent);
+        }
+        
+        .controls button.active {
+            background: var(--accent);
+            color: var(--bg);
+        }
+        
+        #mindmap {
+            width: 100vw;
+            height: 100vh;
+            cursor: grab;
+        }
+        
+        #mindmap:active {
+            cursor: grabbing;
+        }
+        
+        .node circle {
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .node text {
+            font-size: 12px;
+            pointer-events: none;
+            font-weight: 500;
+        }
+        
+        .node .main-label {
+            font-size: 14px;
+            font-weight: 600;
+        }
+        
+        .link {
+            fill: none;
+            stroke-opacity: 0.4;
+        }
+        
+        .tooltip {
+            position: absolute;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 15px 20px;
+            max-width: 350px;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.2s;
+            z-index: 1000;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+        }
+        
+        .tooltip.visible {
+            opacity: 1;
+        }
+        
+        .tooltip h3 {
+            font-size: 1rem;
+            margin-bottom: 8px;
+            color: var(--accent);
+        }
+        
+        .tooltip p {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            line-height: 1.5;
+        }
+        
+        .tooltip .meta {
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px solid var(--border);
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+        
+        .legend {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 15px 20px;
+            z-index: 100;
+        }
+        
+        .legend h4 {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin: 6px 0;
+            font-size: 0.85rem;
+        }
+        
+        .legend-color {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+        }
+        
+        .info-panel {
+            position: fixed;
+            top: 80px;
+            right: 20px;
+            width: 350px;
+            max-height: calc(100vh - 100px);
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+            z-index: 100;
+            overflow-y: auto;
+            transform: translateX(400px);
+            transition: transform 0.3s;
+        }
+        
+        .info-panel.visible {
+            transform: translateX(0);
+        }
+        
+        .info-panel h2 {
+            font-size: 1.2rem;
+            margin-bottom: 15px;
+            color: var(--accent);
+        }
+        
+        .info-panel .close-btn {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            font-size: 1.5rem;
+            cursor: pointer;
+        }
+        
+        .info-panel .close-btn:hover {
+            color: var(--text);
+        }
+        
+        .info-section {
+            margin: 15px 0;
+        }
+        
+        .info-section h4 {
+            color: var(--text-muted);
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 5px;
+        }
+        
+        .info-section p {
+            font-size: 0.9rem;
+            line-height: 1.6;
+        }
+        
+        .info-section ul {
+            margin-left: 20px;
+            font-size: 0.85rem;
+            line-height: 1.6;
+        }
+        
+        .info-section li {
+            margin: 5px 0;
+        }
+        
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 1.3rem;
+            }
+            
+            .legend, .info-panel {
+                display: none;
+            }
+            
+            .controls {
+                flex-wrap: wrap;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🧬 Abiogenesis Theories Mindmap</h1>
+        <p>A comprehensive taxonomy of origin of life hypotheses • Click nodes to explore</p>
+    </div>
+    
+    <div id="mindmap"></div>
+    
+    <div class="controls">
+        <button onclick="expandAll()">Expand All</button>
+        <button onclick="collapseAll()">Collapse All</button>
+        <button onclick="resetView()">Reset View</button>
+    </div>
+    
+    <div class="legend">
+        <h4>Categories</h4>
+        <div class="legend-item">
+            <div class="legend-color" style="background: var(--node-genetic)"></div>
+            <span>Genetic-First</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background: var(--node-metabolism)"></div>
+            <span>Metabolism-First</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background: var(--node-compartment)"></div>
+            <span>Compartment-First</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background: var(--node-hybrid)"></div>
+            <span>Hybrid/Integrated</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background: var(--node-extraterrestrial)"></div>
+            <span>Extraterrestrial</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background: var(--node-environment)"></div>
+            <span>Environment-Specific</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background: var(--node-alternative)"></div>
+            <span>Alternative</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background: var(--node-specialized)"></div>
+            <span>Specialized</span>
+        </div>
+    </div>
+    
+    <div class="info-panel" id="infoPanel">
+        <button class="close-btn" onclick="closePanel()">×</button>
+        <div id="infoPanelContent"></div>
+    </div>
+    
+    <div class="tooltip" id="tooltip"></div>
+
+    <script>
+        // Mindmap data
+        const data = {
+            name: "Abiogenesis",
+            description: "The origin of life from non-living matter",
+            color: "#00d4aa",
+            children: [
+                {
+                    name: "Genetic-First",
+                    color: "#ff6b6b",
+                    description: "Self-replicating genetic molecules emerged before metabolism",
+                    children: [
+                        {
+                            name: "RNA World",
+                            description: "Self-replicating RNA molecules served as both genetic material and catalysts",
+                            children: [
+                                { name: "Classic RNA World", year: "1986", proponent: "Walter Gilbert" },
+                                { name: "Pre-RNA: PNA", description: "Peptide Nucleic Acid - peptide bonds instead of phosphodiester" },
+                                { name: "Pre-RNA: TNA", description: "Threose Nucleic Acid - simpler sugar backbone" },
+                                { name: "Pre-RNA: GNA", description: "Glycol Nucleic Acid - simplest backbone" },
+                                { name: "Ribozyme Catalysis", year: "1982", proponent: "Cech & Altman (Nobel 1989)" }
+                            ]
+                        },
+                        {
+                            name: "GARD",
+                            description: "Graded Autocatalysis Replication Domain - compositional inheritance",
+                            proponent: "Doron Lancet"
+                        }
+                    ]
+                },
+                {
+                    name: "Metabolism-First",
+                    color: "#ffa502",
+                    description: "Self-sustaining reaction networks emerged before genetic replication",
+                    children: [
+                        {
+                            name: "Autocatalytic Sets",
+                            proponent: "Stuart Kauffman",
+                            year: "1971/1986",
+                            description: "Collections of molecules that catalyze each other's formation"
+                        },
+                        {
+                            name: "Iron-Sulfur World",
+                            proponent: "Günter Wächtershäuser",
+                            year: "1988",
+                            description: "Pyrite formation provides energy; surface metabolism on minerals"
+                        },
+                        {
+                            name: "Thioester World",
+                            proponent: "Christian de Duve",
+                            year: "1991",
+                            description: "Thioesters as high-energy compounds driving prebiotic metabolism"
+                        },
+                        {
+                            name: "Clay Hypothesis",
+                            proponent: "A.G. Cairns-Smith",
+                            year: "1966/1985",
+                            description: "Clay crystals store information; organic molecules eventually take over"
+                        },
+                        {
+                            name: "Chemoton",
+                            proponent: "Tibor Gánti",
+                            year: "1971",
+                            description: "Three coupled autocatalytic systems: metabolism, template, membrane"
+                        }
+                    ]
+                },
+                {
+                    name: "Compartment-First",
+                    color: "#7bed9f",
+                    description: "Membrane-bound compartments were essential for concentration and isolation",
+                    children: [
+                        {
+                            name: "Lipid World",
+                            proponent: "Doron Lancet",
+                            description: "Amphiphiles form vesicles with compositional inheritance"
+                        },
+                        {
+                            name: "Coacervates",
+                            proponent: "Alexander Oparin",
+                            year: "1924",
+                            description: "Colloidal droplets with selective absorption and primitive metabolism"
+                        },
+                        {
+                            name: "Protocell Models",
+                            proponent: "Jack Szostak",
+                            description: "Fatty acid vesicles with encapsulated ribozymes"
+                        }
+                    ]
+                },
+                {
+                    name: "Hybrid/Integrated",
+                    color: "#70a1ff",
+                    description: "Combined approaches rejecting strict primacy of one component",
+                    children: [
+                        {
+                            name: "Double Origin",
+                            proponent: "Freeman Dyson",
+                            year: "1985",
+                            description: "Metabolism first, then parasitic nucleic acids"
+                        },
+                        { name: "Lipid-Peptide World", description: "Co-evolution of peptides and membranes" },
+                        { name: "GARD-Lipid Integration", description: "Compositional genomes in lipid assemblies" }
+                    ]
+                },
+                {
+                    name: "Extraterrestrial",
+                    color: "#a55eea",
+                    description: "Life or its building blocks originated in space",
+                    children: [
+                        { name: "Lithopanspermia", description: "Microbes travel inside meteorites" },
+                        { name: "Radiopanspermia", proponent: "Arrhenius", year: "1908", description: "Radiation pressure propels microbes" },
+                        { name: "Directed Panspermia", proponent: "Crick & Orgel", year: "1973", description: "Deliberate seeding by ET intelligence" },
+                        { name: "Pseudo-Panspermia", description: "Only organic building blocks from space (well-supported)" },
+                        { name: "Ballistic", description: "Transfer between planets via impact ejecta" }
+                    ]
+                },
+                {
+                    name: "Environment-Specific",
+                    color: "#ff4757",
+                    description: "Specific geological environments as cradles of life",
+                    children: [
+                        {
+                            name: "Hydrothermal Vents",
+                            children: [
+                                { name: "Alkaline Vents", proponent: "Russell, Martin, Lane", description: "Natural proton gradients, Fe/Ni sulfide compartments" },
+                                { name: "Black Smokers", description: "High-temp acidic vents (300-400°C)" },
+                                { name: "Hadean Hatchery", proponent: "Norman Sleep", description: "Impact-generated systems" }
+                            ]
+                        },
+                        {
+                            name: "Surface Theories",
+                            children: [
+                                { name: "Primordial Soup", proponent: "Oparin-Haldane", year: "1924/1929" },
+                                { name: "Tidal Pools", description: "Wet-dry cycles concentrate reactants" },
+                                { name: "Hot Springs", proponent: "Deamer & Damer", description: "Moderate temp, mineral catalysis" }
+                            ]
+                        },
+                        { name: "Ice/Eutectic", description: "Freezing concentrates in liquid veins" },
+                        { name: "Deep Biosphere", proponent: "Thomas Gold", description: "Origin in deep crust" },
+                        { name: "Radioactive Beach", proponent: "Zachary Adam", description: "Monazite sand provides energy" }
+                    ]
+                },
+                {
+                    name: "Alternative Frameworks",
+                    color: "#2ed573",
+                    description: "Non-traditional approaches to understanding abiogenesis",
+                    children: [
+                        { name: "Thermodynamic Dissipation", proponent: "Karo Michaelian", description: "Life as optimal UV energy dissipation" },
+                        { name: "Quantum Biology", description: "Quantum effects in prebiotic selection" },
+                        { name: "Complexity Theory", proponent: "Kauffman, Morowitz", description: "Emergent self-organization" },
+                        { name: "Information Theory", proponent: "Adami, Walker", description: "Information threshold crossing" },
+                        { name: "Eco-Evolutionary", year: "2024", description: "Ecological principles in prebiotic chemistry" }
+                    ]
+                },
+                {
+                    name: "Specialized",
+                    color: "#1e90ff",
+                    description: "Niche hypotheses with specific mechanisms",
+                    children: [
+                        { name: "Zinc World", proponent: "Mulkidjanian", year: "2009", description: "ZnS surfaces for CO₂ reduction" },
+                        { name: "PAH World", description: "Polycyclic aromatics as proto-genetic material" },
+                        { name: "Formamide-Based", proponent: "Saladino, Di Mauro", description: "HCONH₂ as universal precursor" }
+                    ]
+                }
+            ]
+        };
+        
+        // Color mapping for categories
+        const categoryColors = {
+            "Genetic-First": "#ff6b6b",
+            "Metabolism-First": "#ffa502",
+            "Compartment-First": "#7bed9f",
+            "Hybrid/Integrated": "#70a1ff",
+            "Extraterrestrial": "#a55eea",
+            "Environment-Specific": "#ff4757",
+            "Alternative Frameworks": "#2ed573",
+            "Specialized": "#1e90ff"
+        };
+        
+        // D3 visualization
+        const width = window.innerWidth;
+        const height = window.innerHeight;
+        
+        const svg = d3.select("#mindmap")
+            .append("svg")
+            .attr("width", width)
+            .attr("height", height);
+        
+        const g = svg.append("g");
+        
+        // Zoom behavior
+        const zoom = d3.zoom()
+            .scaleExtent([0.1, 4])
+            .on("zoom", (event) => {
+                g.attr("transform", event.transform);
+            });
+        
+        svg.call(zoom);
+        
+        // Initial transform to center
+        svg.call(zoom.transform, d3.zoomIdentity.translate(width/2 - 200, height/2).scale(0.8));
+        
+        // Create tree layout
+        const tree = d3.tree()
+            .size([height - 200, width - 400])
+            .separation((a, b) => (a.parent === b.parent ? 1 : 1.5));
+        
+        const root = d3.hierarchy(data);
+        root.x0 = height / 2;
+        root.y0 = 0;
+        
+        // Initially show only first level
+        root.children.forEach(collapse);
+        
+        function collapse(d) {
+            if (d.children) {
+                d._children = d.children;
+                d._children.forEach(collapse);
+                d.children = null;
+            }
+        }
+        
+        function getColor(d) {
+            if (d.depth === 0) return "#00d4aa";
+            if (d.depth === 1) return categoryColors[d.data.name] || "#888";
+            // Inherit from parent
+            let parent = d.parent;
+            while (parent.depth > 1) parent = parent.parent;
+            return categoryColors[parent.data.name] || "#888";
+        }
+        
+        function getRadius(d) {
+            if (d.depth === 0) return 12;
+            if (d.depth === 1) return 10;
+            return 7;
+        }
+        
+        update(root);
+        
+        function update(source) {
+            const duration = 400;
+            const nodes = root.descendants();
+            const links = root.links();
+            
+            // Compute the new tree layout
+            tree(root);
+            
+            // Normalize for fixed-depth
+            nodes.forEach(d => {
+                d.y = d.depth * 200;
+            });
+            
+            // Update nodes
+            const node = g.selectAll("g.node")
+                .data(nodes, d => d.id || (d.id = ++i));
+            
+            let i = 0;
+            
+            // Enter any new nodes
+            const nodeEnter = node.enter().append("g")
+                .attr("class", "node")
+                .attr("transform", d => `translate(${source.y0},${source.x0})`)
+                .on("click", (event, d) => {
+                    event.stopPropagation();
+                    if (d.children) {
+                        d._children = d.children;
+                        d.children = null;
+                    } else {
+                        d.children = d._children;
+                        d._children = null;
+                    }
+                    update(d);
+                })
+                .on("mouseover", showTooltip)
+                .on("mousemove", moveTooltip)
+                .on("mouseout", hideTooltip)
+                .on("contextmenu", (event, d) => {
+                    event.preventDefault();
+                    showPanel(d);
+                });
+            
+            nodeEnter.append("circle")
+                .attr("r", 1e-6)
+                .style("fill", d => getColor(d))
+                .style("stroke", d => getColor(d))
+                .style("stroke-width", "2px");
+            
+            nodeEnter.append("text")
+                .attr("dy", ".35em")
+                .attr("x", d => d.children || d._children ? -15 : 15)
+                .attr("text-anchor", d => d.children || d._children ? "end" : "start")
+                .attr("class", d => d.depth <= 1 ? "main-label" : "")
+                .text(d => d.data.name);
+            
+            // Transition nodes to their new position
+            const nodeUpdate = nodeEnter.merge(node)
+                .transition()
+                .duration(duration)
+                .attr("transform", d => `translate(${d.y},${d.x})`);
+            
+            nodeUpdate.select("circle")
+                .attr("r", d => getRadius(d))
+                .style("fill", d => d._children ? "var(--bg)" : getColor(d));
+            
+            nodeUpdate.select("text")
+                .style("fill-opacity", 1);
+            
+            // Transition exiting nodes
+            const nodeExit = node.exit()
+                .transition()
+                .duration(duration)
+                .attr("transform", d => `translate(${source.y},${source.x})`)
+                .remove();
+            
+            nodeExit.select("circle")
+                .attr("r", 1e-6);
+            
+            nodeExit.select("text")
+                .style("fill-opacity", 1e-6);
+            
+            // Update links
+            const link = g.selectAll("path.link")
+                .data(links, d => d.target.id);
+            
+            // Enter any new links
+            const linkEnter = link.enter().insert("path", "g")
+                .attr("class", "link")
+                .attr("stroke", d => getColor(d.target))
+                .attr("stroke-width", 1.5)
+                .attr("d", d => {
+                    const o = { x: source.x0, y: source.y0 };
+                    return diagonal(o, o);
+                });
+            
+            // Transition links
+            linkEnter.merge(link)
+                .transition()
+                .duration(duration)
+                .attr("d", d => diagonal(d.source, d.target));
+            
+            // Transition exiting links
+            link.exit()
+                .transition()
+                .duration(duration)
+                .attr("d", d => {
+                    const o = { x: source.x, y: source.y };
+                    return diagonal(o, o);
+                })
+                .remove();
+            
+            // Stash the old positions for transition
+            nodes.forEach(d => {
+                d.x0 = d.x;
+                d.y0 = d.y;
+            });
+        }
+        
+        function diagonal(s, d) {
+            return `M ${s.y} ${s.x}
+                    C ${(s.y + d.y) / 2} ${s.x},
+                      ${(s.y + d.y) / 2} ${d.x},
+                      ${d.y} ${d.x}`;
+        }
+        
+        // Tooltip functions
+        const tooltip = document.getElementById("tooltip");
+        
+        function showTooltip(event, d) {
+            let html = `<h3>${d.data.name}</h3>`;
+            if (d.data.description) html += `<p>${d.data.description}</p>`;
+            if (d.data.proponent || d.data.year) {
+                html += `<div class="meta">`;
+                if (d.data.proponent) html += `Proposed by: ${d.data.proponent}<br>`;
+                if (d.data.year) html += `Year: ${d.data.year}`;
+                html += `</div>`;
+            }
+            tooltip.innerHTML = html;
+            tooltip.classList.add("visible");
+        }
+        
+        function moveTooltip(event) {
+            const x = event.pageX + 15;
+            const y = event.pageY + 15;
+            tooltip.style.left = x + "px";
+            tooltip.style.top = y + "px";
+        }
+        
+        function hideTooltip() {
+            tooltip.classList.remove("visible");
+        }
+        
+        // Info panel functions
+        function showPanel(d) {
+            const panel = document.getElementById("infoPanel");
+            const content = document.getElementById("infoPanelContent");
+            
+            let html = `<h2>${d.data.name}</h2>`;
+            
+            if (d.data.description) {
+                html += `<div class="info-section">
+                    <h4>Description</h4>
+                    <p>${d.data.description}</p>
+                </div>`;
+            }
+            
+            if (d.data.proponent) {
+                html += `<div class="info-section">
+                    <h4>Key Proponent</h4>
+                    <p>${d.data.proponent}</p>
+                </div>`;
+            }
+            
+            if (d.data.year) {
+                html += `<div class="info-section">
+                    <h4>Year Proposed</h4>
+                    <p>${d.data.year}</p>
+                </div>`;
+            }
+            
+            if (d.children || d._children) {
+                html += `<div class="info-section">
+                    <h4>Sub-theories (${(d.children || d._children).length})</h4>
+                    <ul>
+                        ${(d.children || d._children).map(c => `<li>${c.data.name}</li>`).join("")}
+                    </ul>
+                </div>`;
+            }
+            
+            html += `<div class="info-section">
+                <h4>Category</h4>
+                <p style="color: ${getColor(d)}">${getParentCategory(d)}</p>
+            </div>`;
+            
+            content.innerHTML = html;
+            panel.classList.add("visible");
+        }
+        
+        function getParentCategory(d) {
+            if (d.depth === 0) return "Root";
+            if (d.depth === 1) return d.data.name;
+            let parent = d.parent;
+            while (parent.depth > 1) parent = parent.parent;
+            return parent.data.name;
+        }
+        
+        function closePanel() {
+            document.getElementById("infoPanel").classList.remove("visible");
+        }
+        
+        // Control functions
+        function expandAll() {
+            root.descendants().forEach(d => {
+                if (d._children) {
+                    d.children = d._children;
+                    d._children = null;
+                }
+            });
+            update(root);
+        }
+        
+        function collapseAll() {
+            root.children.forEach(collapse);
+            update(root);
+        }
+        
+        function resetView() {
+            svg.transition()
+                .duration(500)
+                .call(zoom.transform, d3.zoomIdentity.translate(width/2 - 200, height/2).scale(0.8));
+            collapseAll();
+        }
+        
+        // Close panel when clicking elsewhere
+        document.addEventListener("click", (e) => {
+            if (!e.target.closest(".node") && !e.target.closest(".info-panel")) {
+                closePanel();
+            }
+        });
+    </script>
+</body>
+</html>
