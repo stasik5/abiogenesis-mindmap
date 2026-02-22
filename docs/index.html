@@ -99,10 +99,18 @@
             width: 100vw;
             height: 100vh;
             cursor: grab;
+            touch-action: none;
         }
         
         #mindmap:active {
             cursor: grabbing;
+        }
+        
+        /* Ensure SVG fills container */
+        #mindmap svg {
+            width: 100%;
+            height: 100%;
+            display: block;
         }
         
         .node circle {
@@ -523,34 +531,35 @@
         
         const svg = d3.select("#mindmap")
             .append("svg")
-            .attr("width", width)
-            .attr("height", height);
+            .attr("width", "100%")
+            .attr("height", "100%")
+            .attr("viewBox", `0 0 ${width} ${height}`);
         
         const g = svg.append("g");
         
-        // Zoom behavior
+        // Zoom behavior with touch support
         const zoom = d3.zoom()
-            .scaleExtent([0.1, 4])
+            .scaleExtent([0.2, 3])
             .on("zoom", (event) => {
                 g.attr("transform", event.transform);
             });
         
         svg.call(zoom);
         
-        // Initial transform to center
-        svg.call(zoom.transform, d3.zoomIdentity.translate(width/2 - 200, height/2).scale(0.8));
-        
-        // Create tree layout
+        // Create tree layout - horizontal tree
         const tree = d3.tree()
-            .size([height - 200, width - 400])
-            .separation((a, b) => (a.parent === b.parent ? 1 : 1.5));
+            .size([height - 150, width - 300])
+            .separation((a, b) => (a.parent === b.parent ? 1.2 : 1.8));
         
         const root = d3.hierarchy(data);
         root.x0 = height / 2;
         root.y0 = 0;
         
-        // Initially show only first level
-        root.children.forEach(collapse);
+        // Start with first level visible (don't collapse)
+        
+        // Initial transform - center the root node
+        const initialScale = width < 768 ? 0.7 : 0.85;
+        svg.call(zoom.transform, d3.zoomIdentity.translate(80, height / 2 - 50).scale(initialScale));
         
         function collapse(d) {
             if (d.children) {
@@ -585,9 +594,9 @@
             // Compute the new tree layout
             tree(root);
             
-            // Normalize for fixed-depth
+            // Normalize for fixed-depth - vertical layout
             nodes.forEach(d => {
-                d.y = d.depth * 200;
+                d.y = d.depth * 180;
             });
             
             // Update nodes
@@ -804,10 +813,12 @@
         }
         
         function resetView() {
+            const initialScale = width < 768 ? 0.7 : 0.85;
             svg.transition()
                 .duration(500)
-                .call(zoom.transform, d3.zoomIdentity.translate(width/2 - 200, height/2).scale(0.8));
-            collapseAll();
+                .call(zoom.transform, d3.zoomIdentity.translate(80, height / 2 - 50).scale(initialScale));
+            // Expand first level on reset
+            expandAll();
         }
         
         // Close panel when clicking elsewhere
