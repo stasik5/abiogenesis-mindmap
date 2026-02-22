@@ -586,6 +586,8 @@
         
         update(root);
         
+        let nodeIdCounter = 0;  // Global counter for node IDs
+        
         function update(source) {
             const duration = 400;
             const nodes = root.descendants();
@@ -594,16 +596,19 @@
             // Compute the new tree layout
             tree(root);
             
-            // Normalize for fixed-depth - vertical layout
+            // Normalize for fixed-depth - horizontal layout
             nodes.forEach(d => {
-                d.y = d.depth * 180;
+                d.y = d.depth * 200;
+            });
+            
+            // Assign IDs if not present
+            nodes.forEach(d => {
+                if (!d.id) d.id = ++nodeIdCounter;
             });
             
             // Update nodes
             const node = g.selectAll("g.node")
-                .data(nodes, d => d.id || (d.id = ++i));
-            
-            let i = 0;
+                .data(nodes, d => d.id);
             
             // Enter any new nodes
             const nodeEnter = node.enter().append("g")
@@ -629,7 +634,7 @@
                 });
             
             nodeEnter.append("circle")
-                .attr("r", 1e-6)
+                .attr("r", d => getRadius(d) * 0.5)  // Start at half size instead of invisible
                 .style("fill", d => getColor(d))
                 .style("stroke", d => getColor(d))
                 .style("stroke-width", "2px");
@@ -639,6 +644,8 @@
                 .attr("x", d => d.children || d._children ? -15 : 15)
                 .attr("text-anchor", d => d.children || d._children ? "end" : "start")
                 .attr("class", d => d.depth <= 1 ? "main-label" : "")
+                .style("fill", "var(--text)")
+                .style("fill-opacity", 1)  // Start visible
                 .text(d => d.data.name);
             
             // Transition nodes to their new position
